@@ -28,11 +28,27 @@ jobs:
       || github.event_name == 'pull_request'
       || (github.event_name == 'workflow_dispatch' && inputs.workflow == 'lint-and-scan')
     permissions:
-      contents: write
-    uses: dceoy/gha-for-devops/.github/workflows/docker-lint-and-scan.yml@cacff86857024d7895e3bddfa24d4799ffa05039  # v2.3.9
+      contents: read
+      pull-requests: write
+      security-events: write
+    uses: dceoy/gha-for-devops/.github/workflows/docker-lint-and-scan.yml@b7aa6e193a9e8f7661ca480b42a72466cebe94c3  # v2.6.0
     with:
+      use-trivy: false
+  source-trivy-scan:
+    if: >
+      github.event_name == 'push'
+      || github.event_name == 'pull_request'
+      || (github.event_name == 'workflow_dispatch' && inputs.workflow == 'lint-and-scan')
+    permissions:
+      contents: write
+    uses: dceoy/gha-for-devops/.github/workflows/trivy.yml@b7aa6e193a9e8f7661ca480b42a72466cebe94c3  # v2.6.0
+    with:
+      scan-ref: .
       submit-dependencies: true
       snapshot-correlator: source
+      trivy-scanners: vuln,secret
+      report-format: sarif
+      runs-on: ubuntu-slim
   docker-build-and-push:
     if: >
       github.event_name == 'push'
@@ -43,11 +59,14 @@ jobs:
       )
     needs:
       - docker-lint-and-scan
+      - source-trivy-scan
     permissions:
       contents: write
+      pull-requests: write
+      security-events: write
       packages: write
       id-token: write
-    uses: dceoy/gha-for-devops/.github/workflows/docker-build-and-push.yml@cacff86857024d7895e3bddfa24d4799ffa05039  # v2.3.9
+    uses: dceoy/gha-for-devops/.github/workflows/docker-build-and-push.yml@b7aa6e193a9e8f7661ca480b42a72466cebe94c3  # v2.6.0
     with:
       registry: docker.io
       registry-user: ${{ github.repository_owner }}
@@ -66,12 +85,13 @@ jobs:
       github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     needs:
       - docker-lint-and-scan
+      - source-trivy-scan
     permissions:
       contents: write
       pull-requests: write
       actions: read
       checks: read
       statuses: read
-    uses: dceoy/gha-for-devops/.github/workflows/dependabot-auto-merge.yml@cacff86857024d7895e3bddfa24d4799ffa05039  # v2.3.9
+    uses: dceoy/gha-for-devops/.github/workflows/dependabot-auto-merge.yml@b7aa6e193a9e8f7661ca480b42a72466cebe94c3  # v2.6.0
     with:
       unconditional: true
